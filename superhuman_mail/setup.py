@@ -188,11 +188,12 @@ def extract_team_ids() -> list[str]:
     return sorted(set(hits))
 
 
-def extract_team_id() -> str:
+def extract_team_id(preferred: str | None = None) -> str:
     """Extract team ID from Local Storage LevelDB.
 
     LevelDB logs can contain stale historical values, so prefer the most
-    common team id when there is a clear winner. Only fail on a true tie.
+    common team id when there is a clear winner. Only fail on a true tie,
+    unless the caller names one of the detected team ids.
     """
     hits = _read_leveldb_strings(r"team_[A-Za-z0-9]{15,25}")
     if not hits:
@@ -201,12 +202,19 @@ def extract_team_id() -> str:
     from collections import Counter
 
     counts = Counter(hits).most_common()
+    found = ", ".join(sorted({team_id for team_id, _count in counts}))
+    if preferred:
+        if preferred in dict(counts):
+            return preferred
+        raise RuntimeError(
+            f"Team ID {preferred} was not found in Superhuman Local Storage. Found: {found}"
+        )
     if len(counts) == 1 or counts[0][1] > counts[1][1]:
         return counts[0][0]
     raise RuntimeError(
         "Multiple Superhuman team IDs detected with equal confidence. "
-        "Setup cannot safely choose the right team. "
-        f"Found: {', '.join(sorted({team_id for team_id, _count in counts}))}"
+        "Setup cannot safely choose the right team; rerun with --team-id <id>. "
+        f"Found: {found}"
     )
 
 
@@ -488,7 +496,12 @@ def _decrypt_session_cookie(google_id: str, key: bytes) -> str:
 # ---------------------------------------------------------------------------
 
 
-def run_setup(config_path: Path | None = None, *, email: str | None = None) -> dict[str, Any]:
+def run_setup(
+    config_path: Path | None = None,
+    *,
+    email: str | None = None,
+    team_id: str | None = None,
+) -> dict[str, Any]:
     """Extract all credentials and write config.json.
 
     Returns the generated config dict.
@@ -537,7 +550,7 @@ def run_setup(config_path: Path | None = None, *, email: str | None = None) -> d
 
     # 5. Team ID
     try:
-        team_id = extract_team_id()
+        team_id = extract_team_id(team_id)
         steps.append({"field": "team_id", "status": "ok", "value": team_id})
     except Exception as e:
         errors.append(f"team_id: {e}")
