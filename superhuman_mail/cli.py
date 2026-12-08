@@ -473,11 +473,13 @@ SCHEMA: dict[str, dict[str, Any]] = {
         "args": {
             "--config": {"required": False, "type": "filepath", "hint": "Output path (default: config.json in repo root)"},
             "--email": {"required": False, "type": "string", "hint": "Choose account when multiple Superhuman accounts are signed in"},
+            "--team-id": {"required": False, "type": "string", "hint": "Choose team when setup finds several team IDs with equal confidence"},
         },
         "safety": "write",
         "examples": [
             "shm setup",
             "shm setup --email someone@example.com",
+            "shm setup --email someone@example.com --team-id team_XXXXXXXXXXXXXXXXXX",
         ],
     },
     "doctor": {
@@ -914,6 +916,7 @@ def _build_parser() -> _ShmParser:
     setup_p = _sub(sub, "setup", help="Auto-detect credentials from local Superhuman app", schema_key="setup")
     setup_p.add_argument("--config", help="Output path for config.json")
     setup_p.add_argument("--email", help="Email account to bootstrap when multiple accounts are signed in")
+    setup_p.add_argument("--team-id", help="Team ID to use when setup finds several with equal confidence (listed in the setup error)")
 
     # -- doctor --
     _sub(sub, "doctor", help="Verify config, auth, and connectivity", schema_key="doctor")
@@ -1226,7 +1229,7 @@ def main(argv: list[str] | None = None) -> int:
     elif args.command == "setup":
         try:
             config_path = Path(args.config) if args.config else None
-            result = _setup.run_setup(config_path=config_path, email=args.email)
+            result = _setup.run_setup(config_path=config_path, email=args.email, team_id=args.team_id)
             return emit(ok("setup", result))
         except Exception as e:
             return emit(fail("setup", [error("input", "SETUP_FAILED", False, str(e))]))

@@ -216,5 +216,14 @@ class TestExtractTeamId:
 
     def test_tied_team_ids_raise(self):
         with patch("superhuman_mail.setup._read_leveldb_strings", return_value=["team_abc123456789012", "team_def123456789012"]):
-            with pytest.raises(RuntimeError, match="equal confidence"):
+            with pytest.raises(RuntimeError, match="equal confidence.*--team-id"):
                 extract_team_id()
+
+    def test_preferred_team_id_resolves_tie(self):
+        with patch("superhuman_mail.setup._read_leveldb_strings", return_value=["team_abc123456789012", "team_def123456789012"]):
+            assert extract_team_id("team_def123456789012") == "team_def123456789012"
+
+    def test_preferred_team_id_must_be_detected(self):
+        with patch("superhuman_mail.setup._read_leveldb_strings", return_value=["team_abc123456789012"]):
+            with pytest.raises(RuntimeError, match="team_xyz123456789012 was not found"):
+                extract_team_id("team_xyz123456789012")

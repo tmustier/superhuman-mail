@@ -40,6 +40,12 @@ If multiple Superhuman accounts are signed in, pick one explicitly:
 shm setup --email someone@example.com
 ```
 
+If setup reports several Superhuman team IDs with equal confidence, rerun it with the right one from the error (ask the user if you can't tell which team the account belongs to):
+
+```bash
+shm setup --email someone@example.com --team-id team_XXXXXXXXXXXXXXXXXX
+```
+
 If the config lives elsewhere:
 
 ```bash
@@ -175,7 +181,7 @@ shm send --confirm <thread_id> <draft_id> --account email --approval-receipt <re
 # Designated qualified website-inbounds automation only:
 shm send --qualified-website-inbound <thread_id> <draft_id> --account email \
   --lead-email lead@example.com --qualification-ref website-inbounds:webin-0123abcd [--wait seconds]
-shm setup [--config path] [--email address]
+shm setup [--config path] [--email address] [--team-id team_id]
 shm doctor
 shm schema [command]
 ```

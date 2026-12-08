@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- add `shm setup --team-id` so setup can continue when the local app holds several team IDs with equal confidence
 - isolate malformed cached draft/message records during read-only `shm reader scan`, returning valid results with explicit incomplete coverage and per-account skip counts
 - identify `shm` HTTP requests explicitly so Superhuman's account service does not reject auth bootstrap as Python's default urllib client
 - add the versioned, bounded, privacy-aware `shm reader scan` local-cache contract with secure transient snapshots and deterministic multi-account results
