@@ -105,8 +105,10 @@ The reader makes an anonymous 0600 immutable/query-only snapshot per account, op
 shm thread messages <thread_id> [--account email]
 shm thread userdata <thread_id>
 shm thread list [--limit N] [--unread] [--participants] [--fail-empty] [--account email]
-shm thread search <query> [--limit N] [--unread] [--participants] [--fail-empty] [--account email]
+shm thread search <query> [--limit N] [--unread] [--participants] [--no-snippets] [--fail-empty] [--account email]
 ```
+
+For broad or sensitive searches, pass `--no-snippets` so results carry only metadata (subject, sender, date, labels, counts) and no message text from unrelated threads. Then read the threads you need with `shm thread messages`.
 
 `shm` lists attachments but can't download them. For a Gmail account, download one with `gog`, using the message `id` from `shm thread messages` and the attachment's 0-based position in that message's `attachments` list:
 
@@ -147,9 +149,12 @@ shm draft status <thread_id> [--draft-id id] [--account email]
 shm draft attest-render <thread_id> <draft_id> --account email --output private-dir [--window-id id]
 shm draft discard <thread_id> <draft_id>
 shm draft attach <thread_id> <draft_id> <file> [--content-type mime]
+shm draft detach <thread_id> <draft_id> <attachment_uuid_or_filename>
 shm draft share <thread_id> <draft_id> [--name name]
 shm draft unshare <thread_id> <draft_id>
 ```
+
+To replace a draft attachment, `shm draft detach` the old file (by the UUID from `draft attach`, or its exact filename), then `shm draft attach` the new one. The draft body is unchanged.
 
 **Smart-send flags** (available on reply, reply-all, forward, compose):
 

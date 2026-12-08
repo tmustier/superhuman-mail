@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- add `shm draft detach` to remove a draft attachment by UUID or exact filename, so an attachment can be replaced without rewriting the draft
+- `shm thread messages` now falls back to the FTS5 search table when a thread is missing from the legacy FTS3 table, so recent messages (including forwards) return their full cached text instead of the 200-character snippet
+- add `shm thread search --no-snippets` for metadata-only search results
 - add `shm setup --team-id` so setup can continue when the local app holds several team IDs with equal confidence
 - isolate malformed cached draft/message records during read-only `shm reader scan`, returning valid results with explicit incomplete coverage and per-account skip counts
 - identify `shm` HTTP requests explicitly so Superhuman's account service does not reject auth bootstrap as Python's default urllib client

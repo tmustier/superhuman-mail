@@ -177,14 +177,23 @@ def _choose_body(current: str, extracted: str, snippet: str) -> str:
 
 
 def _get_fts_content(conn: sqlite3.Connection, thread_id: str) -> str:
-    try:
-        row = conn.execute(
-            "SELECT c2content FROM thread_search_content WHERE c0thread_id = ?",
-            (thread_id,),
-        ).fetchone()
-        return str(row[0]) if row and row[0] else ""
-    except Exception:
-        return ""
+    """Return the thread's search-index body text.
+
+    Superhuman keeps a legacy FTS3 table and a newer FTS5 table. Newer threads
+    can be missing from FTS3 while FTS5 holds their full message text, so fall
+    back to FTS5 instead of leaving the reader with only the 200-char snippet.
+    """
+    for sql in (
+        "SELECT c2content FROM thread_search_content WHERE c0thread_id = ?",
+        "SELECT c2 FROM thread_search_fts5_content WHERE c0 = ?",
+    ):
+        try:
+            row = conn.execute(sql, (thread_id,)).fetchone()
+        except sqlite3.Error:
+            continue
+        if row and row[0]:
+            return str(row[0])
+    return ""
 
 
 def get_thread_json(thread_id: str, account: str | None = None) -> dict[str, Any]:
@@ -287,6 +296,7 @@ def _thread_summary(
     thread_id: str,
     sort_val: int | None = None,
     include_participants: bool = False,
+    include_snippet: bool = True,
 ) -> dict[str, Any]:
     """Build a lean summary dict from raw thread JSON."""
     messages = list(raw.get("messages", []) or [])
@@ -339,6 +349,8 @@ def _thread_summary(
         "labels": labels,
         "message_count": len(messages),
     }
+    if not include_snippet:
+        del result["snippet"]
 
     if include_participants:
         seen_emails: set[str] = set()
@@ -428,6 +440,7 @@ def search_threads(
     limit: int = 10,
     unread: bool = False,
     include_participants: bool = False,
+    include_snippets: bool = True,
     account: str | None = None,
 ) -> list[dict[str, Any]]:
     """Search threads using the local FTS index, sorted by recency."""
@@ -470,7 +483,7 @@ def search_threads(
             tid = str(row[0])
             raw = json.loads(row[1]) if row[1] else {}
             sort_val = int(row[2]) if row[2] else None
-            results.append(_thread_summary(raw, tid, sort_val, include_participants))
+            results.append(_thread_summary(raw, tid, sort_val, include_participants, include_snippets))
         return results
     finally:
         conn.close()

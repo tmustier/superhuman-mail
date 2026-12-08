@@ -119,6 +119,7 @@ def search(
     limit: int = 10,
     unread: bool = False,
     include_participants: bool = False,
+    include_snippets: bool = True,
     account: str | None = None,
 ) -> dict[str, Any]:
     """Search threads using the local FTS index."""
@@ -128,6 +129,7 @@ def search(
             limit=limit,
             unread=unread,
             include_participants=include_participants,
+            include_snippets=include_snippets,
             account=account,
         )
         warnings: list[str] = []

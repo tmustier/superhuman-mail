@@ -900,6 +900,52 @@ def attach(
         return fail("draft.attach", [classify_exception(e)])
 
 
+def detach(thread_id: str, draft_id: str, attachment: str) -> dict[str, Any]:
+    """Remove an attachment from a draft by UUID or exact filename (soft-delete).
+
+    Draft attachments live at ``messages/{draft_id}/attachments/{uuid}``; the
+    app and ``send`` skip entries whose ``discardedAt`` is set.
+    """
+    cmd = "draft.detach"
+    try:
+        userdata = _thread.userdata_raw(thread_id) or {}
+        wrapper = (userdata.get("messages") or {}).get(draft_id)
+        if not isinstance(wrapper, dict) or not isinstance(wrapper.get("draft"), dict):
+            return fail(cmd, [error("not-found", "DRAFT_NOT_FOUND", False, f"Draft {draft_id} not found on thread {thread_id}")])
+        active = [
+            (str(att.get("uuid") or att_uuid), att)
+            for att_uuid, att in sorted((wrapper.get("attachments") or {}).items())
+            if isinstance(att, dict) and not att.get("discardedAt")
+        ]
+        listing = ", ".join(f"{uid} ({att.get('name', '')})" for uid, att in active) or "none"
+        matches = [(uid, att) for uid, att in active if uid == attachment]
+        if not matches:
+            matches = [(uid, att) for uid, att in active if str(att.get("name", "")) == attachment]
+        if not matches:
+            return fail(cmd, [error("not-found", "ATTACHMENT_NOT_FOUND", False,
+                f"No attachment {attachment!r} on draft {draft_id}. Attachments: {listing}")])
+        if len(matches) > 1:
+            return fail(cmd, [error("input", "AMBIGUOUS_ATTACHMENT", False,
+                f"Several attachments are named {attachment!r}; pass the UUID instead. Attachments: {listing}")])
+        att_uuid, att = matches[0]
+        result = _write_userdata_message(
+            [{"path": f"users/{_config.api('google_id')}/threads/{thread_id}/messages/{draft_id}/attachments/{att_uuid}/discardedAt", "value": _iso_now()}],
+            history_id=_thread.current_history_id(thread_id),
+        )
+        return ok(cmd, {
+            "thread_id": thread_id,
+            "draft_id": draft_id,
+            "attachment_uuid": att_uuid,
+            "filename": str(att.get("name", "")),
+            "remaining_attachments": [
+                {"attachment_uuid": uid, "filename": str(a.get("name", ""))} for uid, a in active if uid != att_uuid
+            ],
+            "history_id": int(result.get("currentHistoryId", 0) or 0),
+        })
+    except Exception as e:
+        return fail(cmd, [classify_exception(e)])
+
+
 # ---------------------------------------------------------------------------
 # Subject helpers
 # ---------------------------------------------------------------------------

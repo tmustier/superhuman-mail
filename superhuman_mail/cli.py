@@ -108,12 +108,14 @@ SCHEMA: dict[str, dict[str, Any]] = {
             "--limit": {"required": False, "type": "int", "default": 10},
             "--unread": {"required": False, "type": "flag"},
             "--participants": {"required": False, "type": "flag", "hint": "Include full participant list"},
+            "--no-snippets": {"required": False, "type": "flag", "hint": "Omit message snippets; return metadata only"},
             "--fail-empty": {"required": False, "type": "flag", "hint": "Exit code 3 if no results"},
             "--account": {"required": False, "type": "string", "hint": "Email account to use (multi-account)"},
         },
         "safety": "read",
         "examples": [
             "shm thread search \"kalgin follow up\"",
+            "shm thread search \"invoice\" --no-snippets",
             "shm thread search \"invoice\" --limit 5 --unread",
             "shm thread search \"proposal\" --participants --fail-empty",
         ],
@@ -333,6 +335,19 @@ SCHEMA: dict[str, dict[str, Any]] = {
         "examples": [
             "shm draft attach 19d001f35612a211 draft00abc123 ./report.pdf",
             "shm draft attach 19d001f35612a211 draft00abc123 ./image.png --content-type image/png",
+        ],
+    },
+    "draft.detach": {
+        "description": "Remove an attachment from a draft by attachment UUID or exact filename. To replace a file, detach the old one and attach the new one",
+        "args": {
+            "thread_id": {"required": True, "type": "string"},
+            "draft_id": {"required": True, "type": "string"},
+            "attachment": {"required": True, "type": "string", "hint": "Attachment UUID (from draft attach or draft read) or exact filename"},
+        },
+        "safety": "write",
+        "examples": [
+            "shm draft detach 19d001f35612a211 draft00abc123 report.pdf",
+            "shm draft detach 19d001f35612a211 draft00abc123 0b6c7f3e-1d2a-4c5b-9e8f-7a6b5c4d3e2f",
         ],
     },
     "draft.share": {
@@ -720,6 +735,7 @@ def _build_parser() -> _ShmParser:
     t_search.add_argument("--limit", type=int, default=10)
     t_search.add_argument("--unread", action="store_true", help="Only unread threads")
     t_search.add_argument("--participants", action="store_true", help="Include full participant list")
+    t_search.add_argument("--no-snippets", action="store_true", help="Omit message snippets; return metadata only")
     t_search.add_argument("--fail-empty", action="store_true", help="Exit code 3 if no results")
     t_search.add_argument("--account")
 
@@ -831,6 +847,11 @@ def _build_parser() -> _ShmParser:
     d_attach.add_argument("draft_id")
     d_attach.add_argument("file")
     d_attach.add_argument("--content-type", default="application/octet-stream")
+
+    d_detach = _sub(dsub, "detach", help="Remove an attachment from a draft", schema_key="draft.detach")
+    d_detach.add_argument("thread_id")
+    d_detach.add_argument("draft_id")
+    d_detach.add_argument("attachment")
 
     d_share = _sub(dsub, "share", help="Share a draft", schema_key="draft.share")
     d_share.add_argument("thread_id")
@@ -990,7 +1011,14 @@ def main(argv: list[str] | None = None) -> int:
                 return emit(result, exit_code=3)
             return emit(result)
         elif args.action == "search":
-            result = _thread.search(args.query, limit=args.limit, unread=args.unread, include_participants=args.participants, account=args.account)
+            result = _thread.search(
+                args.query,
+                limit=args.limit,
+                unread=args.unread,
+                include_participants=args.participants,
+                include_snippets=not args.no_snippets,
+                account=args.account,
+            )
             if args.fail_empty and result["status"] == "succeeded" and result["data"]["returned"] == 0:
                 return emit(result, exit_code=3)
             return emit(result)
@@ -1016,7 +1044,7 @@ def main(argv: list[str] | None = None) -> int:
             "sensitivity_tenant_id": getattr(args, "sensitivity_tenant_id", None),
         }
         if not hasattr(args, "action") or not args.action:
-            return emit(fail("draft", [error("input", "MISSING_ACTION", False, "Use: shm draft reply|reply-all|forward|compose|read|status|attest-render|get|send|discard|attach|share|unshare")]))
+            return emit(fail("draft", [error("input", "MISSING_ACTION", False, "Use: shm draft reply|reply-all|forward|compose|read|status|attest-render|get|send|discard|attach|detach|share|unshare")]))
         elif args.action in ("reply", "reply-all", "forward", "compose"):
             schema_key = f"draft.{args.action}"
             try:
@@ -1119,6 +1147,8 @@ def main(argv: list[str] | None = None) -> int:
             return emit(_draft.discard(args.thread_id, args.draft_id))
         elif args.action == "attach":
             return emit(_draft.attach(args.thread_id, args.draft_id, args.file, content_type=args.content_type))
+        elif args.action == "detach":
+            return emit(_draft.detach(args.thread_id, args.draft_id, args.attachment))
         elif args.action == "share":
             return emit(_share.share(args.thread_id, args.draft_id, name=args.name))
         elif args.action == "unshare":

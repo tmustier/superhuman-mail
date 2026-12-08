@@ -10,7 +10,7 @@ This is **not** an official SDK. It talks to Superhuman's private API and local 
 - **Threads**: search, list, and read cached thread messages
 - **Read receipts / opens**: inspect per-thread opens and the local Recent Opens feed
 - **Drafts**: create reply, reply-all, forward, and compose drafts
-- **Draft management**: read, discard, attach files, share, and unshare drafts
+- **Draft management**: read, discard, attach and detach files, share, and unshare drafts
 - **Comments**: post, read, and discard thread comments, preserving line breaks and blank paragraph spacing
 - **Send safety**: typed lifecycle, exact live-render attestation, local attempt reconciliation, and provider-confirmed completion
 - **Setup / doctor**: bootstrap config from the local Superhuman app and verify auth
@@ -91,7 +91,7 @@ There is no alternate text/table mode. Humans can pipe to `jq`; agents always ge
 | Tier | Commands | Risk |
 |---|---|---|
 | **read** | `reader scan`, `thread messages`, `thread userdata`, `thread list`, `thread search`, `opens`, `opens --recent`, `draft read`, `draft status`, `draft attest-render`, `attestation show`, `send --dry-run`, `send status`, `comment read`, `doctor`, `schema` | No mail mutation |
-| **write** | `setup`, `draft reply`, `draft reply-all`, `draft forward`, `draft compose`, `draft discard`, `draft attach`, `draft share`, `draft unshare`, `comment post`, `comment discard` | Reversible |
+| **write** | `setup`, `draft reply`, `draft reply-all`, `draft forward`, `draft compose`, `draft discard`, `draft attach`, `draft detach`, `draft share`, `draft unshare`, `comment post`, `comment discard` | Reversible |
 | **irreversible** | `send` | Requires explicit `--confirm` or the narrow `--qualified-website-inbound` automation policy |
 
 ### Command surface
@@ -105,6 +105,7 @@ shm reader scan --since 2026-01-01T00:00:00Z --before 2026-01-02T00:00:00Z \
 # Find threads first if you do not know the thread id
 shm thread search "kalgin follow up"
 shm thread search "invoice" --unread --limit 5
+shm thread search "invoice" --no-snippets        # metadata only, no message text
 shm thread list --limit 10
 shm thread list --unread --participants
 
@@ -136,6 +137,7 @@ shm draft read <thread_id> [--active-only] [--account email]
 shm draft status <thread_id> [--draft-id id] [--account email]
 shm draft discard <thread_id> <draft_id>
 shm draft attach <thread_id> <draft_id> ./report.pdf
+shm draft detach <thread_id> <draft_id> report.pdf   # by filename or attachment UUID
 shm draft share <thread_id> <draft_id>
 shm draft unshare <thread_id> <draft_id>
 

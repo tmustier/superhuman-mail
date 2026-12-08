@@ -99,6 +99,10 @@ class _DraftOps:
         """Attach a file to a draft."""
         return _draft.attach(thread_id, draft_id, filepath, **kwargs)
 
+    def detach(self, thread_id: str, draft_id: str, attachment: str) -> dict[str, Any]:
+        """Remove an attachment from a draft by UUID or exact filename."""
+        return _draft.detach(thread_id, draft_id, attachment)
+
     def share(self, thread_id: str, draft_id: str, **kwargs: Any) -> dict[str, Any]:
         """Share a draft."""
         return _share.share(thread_id, draft_id, **kwargs)
